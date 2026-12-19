@@ -1,0 +1,49 @@
+name: hse_de_hw3
+
+x-superset: &superset
+  build: ./superset
+  image: hse-de-hw3-superset:6.0.0
+  environment:
+    SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+    SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+    SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME}
+    SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+    SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL}
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  volumes:
+    - ./superset:/app/pythonpath:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+      - ./sample_data:/app/sample_data:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      retries: 20
+
+  superset-init:
+    <<: *superset
+    profiles: [tools]
+    command: [python, /app/pythonpath/init_superset.py]
+
+  superset:
+    <<: *superset
+    ports:
+      - "127.0.0.1:13000:8088"
+
+volumes:
+  pg_data:
